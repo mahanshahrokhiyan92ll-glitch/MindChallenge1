@@ -6,7 +6,7 @@ plugins {
 android {
     namespace = "ir.mahan.mindchallenge"
     compileSdk = 35
-    defaultConfig {
+    compileOptions {\n        sourceCompatibility = JavaVersion.VERSION_17\n        targetCompatibility = JavaVersion.VERSION_17\n    }\n    kotlin { jvmToolchain(17) }\n    defaultConfig {
         applicationId = "ir.mahan.mindchallenge"
         minSdk = 23
         targetSdk = 35
