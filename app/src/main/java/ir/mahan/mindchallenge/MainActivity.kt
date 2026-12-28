@@ -130,102 +130,107 @@ private val bank = listOf(
  Question("هنر و ادبیات","کدام شاعر معاصر ایرانی سرایندهٔ شعر صدای پای آب است؟", listOf("نیما یوشیج","سهراب سپهری","اخوان ثالث","فروغ فرخزاد"),1)
 )
 
-class MainActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        setContent { MindChallengeApp() }
-    }
-}
 
+class MainActivity : ComponentActivity() {
+ override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); setContent { MindChallengeApp() } }
+}
+private val stageTopics = listOf(
+ listOf("دانش عمومی","علوم"), listOf("ورزش","تاریخ و جغرافیا"),
+ listOf("هنر و ادبیات","دانش عمومی"), listOf("علوم","ورزش"),
+ listOf("تاریخ و جغرافیا","هنر و ادبیات")
+)
 @Composable
 fun MindChallengeApp() {
-    val bg = Color(0xFF0B1020)
-    val card = Color(0xFF18233B)
-    val accent = Color(0xFF7C5CFC)
-    var selected by remember { mutableStateOf("همهٔ دسته‌ها") }
-    var active by remember { mutableStateOf(false) }
-    var finished by remember { mutableStateOf(false) }
-    var questions by remember { mutableStateOf(emptyList<Question>()) }
-    var index by remember { mutableIntStateOf(0) }
-    var score by remember { mutableIntStateOf(0) }
-    var chosen by remember { mutableIntStateOf(-1) }
-    var seconds by remember { mutableIntStateOf(20) }
-    var best by remember { mutableIntStateOf(0) }
-
-    fun start() {
-        questions = (if (selected == "همهٔ دسته‌ها") bank else bank.filter { it.category == selected }).shuffled().take(10)
-        index = 0; score = 0; chosen = -1; seconds = 20; active = true; finished = false
-    }
-    LaunchedEffect(active, index, chosen) {
-        if (active && chosen == -1 && !finished) {
-            while (seconds > 0 && chosen == -1) { delay(1000); seconds-- }
-            if (seconds == 0 && chosen == -1) chosen = -2
+ val ctx=androidx.compose.ui.platform.LocalContext.current
+ val prefs=remember { ctx.getSharedPreferences("mind_challenge",android.content.Context.MODE_PRIVATE) }
+ var unlocked by remember { mutableIntStateOf(prefs.getInt("unlocked",1)) }
+ var best by remember { mutableIntStateOf(prefs.getInt("best",0)) }
+ var stars by remember { mutableIntStateOf(prefs.getInt("stars",0)) }
+ var page by remember { mutableStateOf("home") }
+ var stage by remember { mutableIntStateOf(1) }
+ var picker by remember { mutableStateOf(false) }
+ var topic by remember { mutableStateOf("") }
+ var active by remember { mutableStateOf(false) }
+ var qs by remember { mutableStateOf(emptyList<Question>()) }
+ var ix by remember { mutableIntStateOf(0) }
+ var points by remember { mutableIntStateOf(0) }
+ var answer by remember { mutableIntStateOf(-1) }
+ var seconds by remember { mutableIntStateOf(20) }
+ val bg=Color(0xFF090E1E); val panel=Color(0xFF17223D); val violet=Color(0xFF8968FF); val aqua=Color(0xFF4AD9D0); val gold=Color(0xFFFFC857)
+ fun save(){prefs.edit().putInt("unlocked",unlocked).putInt("best",best).putInt("stars",stars).apply()}
+ fun start(t:String){topic=t;qs=bank.filter{it.category==t}.shuffled().take(5);ix=0;points=0;answer=-1;seconds=20;active=true;page="play";picker=false}
+ LaunchedEffect(active,ix,answer){if(active&&answer==-1){while(seconds>0&&answer==-1){delay(1000);seconds--};if(seconds==0&&answer==-1)answer=-2}}
+ MaterialTheme(colorScheme=darkColorScheme(primary=violet,secondary=aqua,background=bg,surface=panel)){
+  CompositionLocalProvider(LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl){
+   Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF25244C),bg)))){
+    Column(Modifier.fillMaxSize().padding(18.dp)){
+     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+      Column(Modifier.weight(1f)){Text("چالش ذهن",fontSize=28.sp,fontWeight=FontWeight.Black,color=Color.White);Text("مسیر دانایی تو",fontSize=12.sp,color=Color(0xFFAAB5D2))}
+      Text("★ $stars",color=gold,fontWeight=FontWeight.Bold,fontSize=18.sp)
+     }
+     Spacer(Modifier.height(16.dp))
+     when(page){
+      "play"->{
+       val q=qs.getOrNull(ix)
+       if(q!=null){
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("مرحله $stage • "+(ix+1)+" از "+qs.size,color=Color.LightGray);Text("$seconds ثانیه",color=if(seconds<6) Color.Red else gold,fontWeight=FontWeight.Bold)}
+        Spacer(Modifier.height(8.dp));LinearProgressIndicator(progress={ (ix+1f)/qs.size },modifier=Modifier.fillMaxWidth().height(7.dp),color=aqua)
+        Spacer(Modifier.height(20.dp))
+        Surface(color=panel,shape=RoundedCornerShape(24.dp),modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(22.dp)){Text(topic,color=aqua,fontSize=13.sp);Spacer(Modifier.height(15.dp));Text(q.text,color=Color.White,fontSize=21.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center,modifier=Modifier.fillMaxWidth())}}
+        Spacer(Modifier.height(16.dp))
+        q.options.forEachIndexed{i,opt->
+         val c=when{answer==-1->panel;i==q.answer->Color(0xFF176B52);answer==i->Color(0xFF8A303C);else->panel}
+         Surface(color=c,shape=RoundedCornerShape(15.dp),modifier=Modifier.fillMaxWidth().padding(vertical=5.dp).clickable(enabled=answer==-1){answer=i;if(i==q.answer)points+=20}){Text(listOf("الف","ب","ج","د")[i]+"   "+opt,color=Color.White,fontSize=16.sp,modifier=Modifier.padding(16.dp))}
         }
-    }
-    val q = questions.getOrNull(index)
-    MaterialTheme(colorScheme = darkColorScheme(primary = accent, background = bg, surface = card)) {
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF171D3A), bg)))) {
-            CompositionLocalProvider(LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl) {
-                Column(Modifier.fillMaxSize().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    if (!active && !finished) {
-                        Text("چالش ذهن", fontSize = 34.sp, fontWeight = FontWeight.Black, color = Color.White)
-                        Text("دانشت رو به چالش بکش!", color = Color(0xFFB8C2DC), fontSize = 16.sp)
-                        Spacer(Modifier.height(32.dp))
-                        Text("یک دسته انتخاب کن", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                        Spacer(Modifier.height(12.dp))
-                        listOf("همهٔ دسته‌ها","دانش عمومی","علوم","تاریخ و جغرافیا","ورزش","هنر و ادبیات").forEach { item ->
-                            Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).background(if(selected==item) accent.copy(alpha=.28f) else card, RoundedCornerShape(16.dp)).clickable { selected=item }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(item, color = Color.White, fontWeight = if(selected==item) FontWeight.Bold else FontWeight.Medium)
-                                Spacer(Modifier.weight(1f))
-                                if(selected==item) Text("✓", color = Color(0xFFBDAEFF), fontWeight = FontWeight.Bold)
-                            }
-                        }
-                        Spacer(Modifier.height(18.dp))
-                        Button(onClick = { start() }, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(16.dp)) { Text("شروع بازی", fontSize = 18.sp, fontWeight = FontWeight.Bold) }
-                    } else if (active && q != null) {
-                        Text("چالش ذهن", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(14.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("سؤال ${index+1} از ${questions.size}", color = Color.LightGray)
-                            Text("امتیاز: $score", color = Color(0xFFBDAEFF), fontWeight = FontWeight.Bold)
-                        }
-                        Spacer(Modifier.height(12.dp))
-                        LinearProgressIndicator(progress = { (index+1f)/questions.size }, modifier = Modifier.fillMaxWidth(), color = accent)
-                        Spacer(Modifier.height(18.dp))
-                        Text("زمان باقی‌مانده: $seconds ثانیه", color = if(seconds<=5) Color(0xFFFF7777) else Color(0xFFFFD166), fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(20.dp))
-                        Card(colors = CardDefaults.cardColors(containerColor = card), shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(22.dp)) {
-                                Text(q.category, color = Color(0xFFBDAEFF), fontSize = 13.sp)
-                                Spacer(Modifier.height(12.dp))
-                                Text(q.text, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-                            }
-                        }
-                        Spacer(Modifier.height(18.dp))
-                        q.options.forEachIndexed { i, option ->
-                            val isCorrect = i == q.answer
-                            val color = when { chosen == -1 -> card; isCorrect -> Color(0xFF176B52); chosen == i -> Color(0xFF8A303C); else -> card }
-                            Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).background(color, RoundedCornerShape(14.dp)).clickable(enabled = chosen == -1) { chosen=i; if(i==q.answer) score+=10 }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(option, color = Color.White, fontSize = 16.sp)
-                            }
-                        }
-                        if(chosen != -1) {
-                            Spacer(Modifier.height(12.dp))
-                            Text(if(chosen==q.answer) "آفرین! پاسخ درست بود." else "پاسخ درست: ${q.options[q.answer]}", color = Color.White, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.height(10.dp))
-                            Button(onClick = { if(index+1 < questions.size) { index++; chosen=-1; seconds=20 } else { active=false; finished=true; if(score>best) best=score } }, modifier = Modifier.fillMaxWidth()) { Text(if(index+1<questions.size) "سؤال بعدی" else "دیدن نتیجه") }
-                        }
-                    } else {
-                        Text("پایان بازی", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(18.dp))
-                        Text("امتیاز تو: $score از ${questions.size*10}", color = Color(0xFFBDAEFF), fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                        Text("بهترین امتیاز این اجرا: $best", color = Color.LightGray)
-                        Spacer(Modifier.height(25.dp))
-                        Button(onClick = { start() }, modifier = Modifier.fillMaxWidth()) { Text("شروع دوباره") }
-                        TextButton(onClick = { finished=false }) { Text("بازگشت به صفحهٔ اصلی", color = Color.White) }
-                    }
-                }
-            }
+        if(answer!=-1){Text(if(answer==q.answer)"درست بود! +۲۰" else "پاسخ: "+q.options[q.answer],color=aqua,fontWeight=FontWeight.Bold);Spacer(Modifier.height(8.dp));Button(onClick={
+         if(ix+1<qs.size){ix++;answer=-1;seconds=20}else{
+          active=false;page="result";val earned=when{points>=80->3;points>=40->2;points>0->1;else->0};stars+=earned;if(points>best)best=points;if(earned>=2&&stage>=unlocked)unlocked=stage+1;save()
+         }
+        },modifier=Modifier.fillMaxWidth()){Text(if(ix+1<qs.size)"سؤال بعدی" else "نتیجه مرحله")}}
+       }
+      }
+      "result"->{
+       val earned=when{points>=80->3;points>=40->2;points>0->1;else->0}
+       Surface(color=panel,shape=RoundedCornerShape(26.dp),modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally){Text("پایان مرحله",fontSize=26.sp,color=Color.White,fontWeight=FontWeight.Black);Text("★".repeat(earned)+"☆".repeat(3-earned),fontSize=36.sp,color=gold);Text("$points امتیاز",fontSize=28.sp,color=aqua,fontWeight=FontWeight.Bold);Text(if(earned>=2)"مرحله بعد باز شد!" else "دو ستاره بگیر تا مرحله بعد باز شود",color=Color.LightGray);Spacer(Modifier.height(20.dp));Button(onClick={page="home"}){Text("بازگشت به مراحل")};TextButton(onClick={picker=true}){Text("تکرار مرحله",color=Color.White)}}}
+      }
+      "records"->{Text("رکوردهای من",fontSize=24.sp,color=Color.White,fontWeight=FontWeight.Bold);InfoCard("بالاترین امتیاز","$best",gold);InfoCard("ستاره‌ها","$stars",aqua);InfoCard("مرحله بازشده","$unlocked",violet)}
+      "daily"->{Text("چالش روزانه",fontSize=24.sp,color=Color.White,fontWeight=FontWeight.Bold);InfoCard("ماموریت امروز","۵ سؤال",aqua);Button(onClick={stage=unlocked;picker=true},modifier=Modifier.fillMaxWidth()){Text("شروع چالش")}}
+      "awards"->{Text("دستاوردها",fontSize=24.sp,color=Color.White,fontWeight=FontWeight.Bold);InfoCard("شروع‌کننده","✓",aqua);InfoCard("سه ستاره",if(stars>=3)"✓" else "🔒",gold);InfoCard("پیشرو",if(unlocked>=5)"✓" else "🔒",violet)}
+      else->{
+       Surface(color=Color(0xFF292653),shape=RoundedCornerShape(23.dp),modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(18.dp)){Text("آماده‌ای رکورد بزنی؟",fontSize=20.sp,color=Color.White,fontWeight=FontWeight.Bold);Text("هر مرحله، دو موضوع برای انتخاب و پنج سؤال تازه.",color=Color(0xFFC6C8E5),fontSize=13.sp);Spacer(Modifier.height(12.dp));Text("مرحله باز: $unlocked     رکورد: $best",color=aqua,fontWeight=FontWeight.Bold)}}
+       Spacer(Modifier.height(16.dp));Text("مسیر مراحل",fontSize=21.sp,color=Color.White,fontWeight=FontWeight.ExtraBold);Text("با گرفتن حداقل دو ستاره، مرحله بعد را آزاد کن.",fontSize=12.sp,color=Color(0xFFAAB5D2));Spacer(Modifier.height(10.dp))
+       Column(Modifier.weight(1f).fillMaxWidth()){
+        (1..15).forEach{n->val open=n<=unlocked;val current=n==unlocked
+         Surface(color=if(current)Color(0xFF343064) else panel,shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth().padding(vertical=4.dp).clickable(enabled=open){stage=n;picker=true}){
+          Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically){
+           Surface(color=if(open)violet else Color(0xFF30384E),shape=RoundedCornerShape(12.dp)){Box(Modifier.size(38.dp),contentAlignment=Alignment.Center){Text(if(open)"$n" else "🔒",color=Color.White,fontWeight=FontWeight.Bold)}}
+           Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text("مرحله $n",color=Color.White,fontWeight=FontWeight.Bold);Text(if(open)"دو موضوع برای انتخاب" else "با تکمیل مرحله قبلی باز می‌شود",color=Color(0xFFAAB5D2),fontSize=11.sp)}
+           Text(if(open)"ورود ←" else "قفل",color=if(open)aqua else Color.Gray,fontSize=12.sp)
+          }
+         }
         }
+       }
+      }
+     }
+     if(page!="play"&&page!="result"){
+      Spacer(Modifier.height(8.dp));Row(Modifier.fillMaxWidth().background(Color(0xFF111A30),RoundedCornerShape(18.dp)).padding(4.dp),horizontalArrangement=Arrangement.SpaceEvenly){
+       NavButton("خانه",page=="home"){page="home"};NavButton("روزانه",page=="daily"){page="daily"};NavButton("رکورد",page=="records"){page="records"};NavButton("جایزه",page=="awards"){page="awards"}
+      }
+     }
     }
+    if(picker){
+     val pair=stageTopics[(stage-1)%stageTopics.size]
+     androidx.compose.ui.window.Dialog(onDismissRequest={picker=false}){
+      Surface(color=Color(0xFF1A2440),shape=RoundedCornerShape(25.dp)){Column(Modifier.padding(20.dp),horizontalAlignment=Alignment.CenterHorizontally){
+       Text("مرحله $stage",fontSize=24.sp,color=Color.White,fontWeight=FontWeight.Black);Text("یکی از دو موضوع را انتخاب کن",color=Color(0xFFB8C2DC),fontSize=13.sp);Spacer(Modifier.height(15.dp))
+       pair.forEachIndexed{i,t->Surface(color=(if(i==0)violet else Color(0xFF168D91)).copy(alpha=.25f),shape=RoundedCornerShape(17.dp),modifier=Modifier.fillMaxWidth().padding(vertical=6.dp).clickable{start(t)}){Row(Modifier.padding(18.dp),verticalAlignment=Alignment.CenterVertically){Text(if(i==0)"✦" else "◈",color=aqua,fontSize=22.sp);Spacer(Modifier.width(12.dp));Text(t,color=Color.White,fontWeight=FontWeight.Bold,fontSize=17.sp);Spacer(Modifier.weight(1f));Text("انتخاب ←",color=Color.White,fontSize=12.sp)}}}
+       TextButton(onClick={picker=false}){Text("لغو",color=Color.LightGray)}
+      }}
+     }
+    }
+   }
+  }
+ }
 }
+@Composable private fun InfoCard(label:String,value:String,tint:Color){Surface(color=Color(0xFF17223D),shape=RoundedCornerShape(17.dp),modifier=Modifier.fillMaxWidth().padding(vertical=5.dp)){Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically){Text(label,color=Color.White,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f));Text(value,color=tint,fontSize=22.sp,fontWeight=FontWeight.Black)}}}
+@Composable private fun NavButton(label:String,selected:Boolean,onClick:()->Unit){TextButton(onClick=onClick){Text(label,color=if(selected)Color(0xFF9D8BFF) else Color(0xFF9AA7C2),fontWeight=if(selected)FontWeight.Bold else FontWeight.Medium,fontSize=12.sp)}}
