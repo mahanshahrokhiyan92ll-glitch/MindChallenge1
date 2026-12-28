@@ -3,9 +3,12 @@ package ir.mahan.mindchallenge
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -160,12 +163,17 @@ fun MindChallengeApp() {
  fun save(){prefs.edit().putInt("unlocked",unlocked).putInt("best",best).putInt("stars",stars).apply()}
  fun start(t:String){topic=t;qs=bank.filter{it.category==t}.shuffled().take(5);ix=0;points=0;answer=-1;seconds=20;active=true;page="play";picker=false}
  LaunchedEffect(active,ix,answer){if(active&&answer==-1){while(seconds>0&&answer==-1){delay(1000);seconds--};if(seconds==0&&answer==-1)answer=-2}}
+ BackHandler(enabled=active) { /* جلوگیری از خروج ناخواسته در میانهٔ مرحله */ }
  MaterialTheme(colorScheme=darkColorScheme(primary=violet,secondary=aqua,background=bg,surface=panel)){
   CompositionLocalProvider(LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl){
    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF25244C),bg)))){
-    Column(Modifier.fillMaxSize().padding(18.dp)){
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)){
      Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-      Column(Modifier.weight(1f)){Text("چالش ذهن",fontSize=28.sp,fontWeight=FontWeight.Black,color=Color.White);Text("مسیر دانایی تو",fontSize=12.sp,color=Color(0xFFAAB5D2))}
+      Row(verticalAlignment=Alignment.CenterVertically) {
+       Surface(color=violet,shape=RoundedCornerShape(15.dp),modifier=Modifier.size(42.dp)) { Box(contentAlignment=Alignment.Center) { Text("؟",color=Color.White,fontSize=28.sp,fontWeight=FontWeight.Black) } }
+       Spacer(Modifier.width(10.dp))
+       Column { Text("چالش ذهن",fontSize=28.sp,fontWeight=FontWeight.Black,color=Color.White);Text("مسیر دانایی تو",fontSize=12.sp,color=Color(0xFFAAB5D2)) }
+      }
       Text("★ $stars",color=gold,fontWeight=FontWeight.Bold,fontSize=18.sp)
      }
      Spacer(Modifier.height(16.dp))
@@ -178,9 +186,23 @@ fun MindChallengeApp() {
         Spacer(Modifier.height(20.dp))
         Surface(color=panel,shape=RoundedCornerShape(24.dp),modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(22.dp)){Text(topic,color=aqua,fontSize=13.sp);Spacer(Modifier.height(15.dp));Text(q.text,color=Color.White,fontSize=21.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center,modifier=Modifier.fillMaxWidth())}}
         Spacer(Modifier.height(16.dp))
-        q.options.forEachIndexed{i,opt->
-         val c=when{answer==-1->panel;i==q.answer->Color(0xFF176B52);answer==i->Color(0xFF8A303C);else->panel}
-         Surface(color=c,shape=RoundedCornerShape(15.dp),modifier=Modifier.fillMaxWidth().padding(vertical=5.dp).clickable(enabled=answer==-1){answer=i;if(i==q.answer)points+=20}){Text(listOf("الف","ب","ج","د")[i]+"   "+opt,color=Color.White,fontSize=16.sp,modifier=Modifier.padding(16.dp))}
+        Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
+         for (r in 0..1) {
+          Row(horizontalArrangement=Arrangement.spacedBy(10.dp), modifier=Modifier.fillMaxWidth()) {
+           for (cIndex in 0..1) {
+            val i=r*2+cIndex
+            val opt=q.options[i]
+            val c=when{answer==-1->Color(0xFF202D4D);i==q.answer->Color(0xFF176B52);answer==i->Color(0xFF8A303C);else->panel}
+            Surface(color=c,shape=RoundedCornerShape(19.dp),modifier=Modifier.weight(1f).heightIn(min=112.dp).clickable(enabled=answer==-1){answer=i;if(i==q.answer)points+=20}) {
+             Column(Modifier.fillMaxSize().padding(12.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+              Text(listOf("الف","ب","ج","د")[i],color=aqua,fontSize=13.sp,fontWeight=FontWeight.Bold)
+              Spacer(Modifier.height(7.dp))
+              Text(opt,color=Color.White,fontSize=15.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
+             }
+            }
+           }
+          }
+         }
         }
         if(answer!=-1){Text(if(answer==q.answer)"درست بود! +۲۰" else "پاسخ: "+q.options[q.answer],color=aqua,fontWeight=FontWeight.Bold);Spacer(Modifier.height(8.dp));Button(onClick={
          if(ix+1<qs.size){ix++;answer=-1;seconds=20}else{
@@ -199,7 +221,7 @@ fun MindChallengeApp() {
       else->{
        Surface(color=Color(0xFF292653),shape=RoundedCornerShape(23.dp),modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(18.dp)){Text("آماده‌ای رکورد بزنی؟",fontSize=20.sp,color=Color.White,fontWeight=FontWeight.Bold);Text("هر مرحله، دو موضوع برای انتخاب و پنج سؤال تازه.",color=Color(0xFFC6C8E5),fontSize=13.sp);Spacer(Modifier.height(12.dp));Text("مرحله باز: $unlocked     رکورد: $best",color=aqua,fontWeight=FontWeight.Bold)}}
        Spacer(Modifier.height(16.dp));Text("مسیر مراحل",fontSize=21.sp,color=Color.White,fontWeight=FontWeight.ExtraBold);Text("با گرفتن حداقل دو ستاره، مرحله بعد را آزاد کن.",fontSize=12.sp,color=Color(0xFFAAB5D2));Spacer(Modifier.height(10.dp))
-       Column(Modifier.weight(1f).fillMaxWidth()){
+       Column(Modifier.fillMaxWidth()){
         (1..15).forEach{n->val open=n<=unlocked;val current=n==unlocked
          Surface(color=if(current)Color(0xFF343064) else panel,shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth().padding(vertical=4.dp).clickable(enabled=open){stage=n;picker=true}){
           Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically){
