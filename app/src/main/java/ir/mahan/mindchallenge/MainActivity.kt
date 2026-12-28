@@ -178,6 +178,7 @@ fun MindChallengeApp() {
  var seconds by remember { mutableIntStateOf(20) }
  val palette=gameThemes[themeIndex]
  val bg=palette.background; val panel=palette.panel; val violet=palette.primary; val aqua=palette.accent; val gold=Color(0xFFFFC857)
+ fun todayStamp()=java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.US).format(java.util.Date())
  fun save(){prefs.edit().putInt("unlocked",unlocked).putInt("best",best).putInt("stars",stars).putInt("coins",coins).putInt("gems",gems).putString("ownedThemes",ownedThemes).putInt("themeIndex",themeIndex).putString("dailyStamp",dailyStamp).apply()}
  fun start(t:String){topic=t;qs=bank.filter{it.category==t}.shuffled().take(5);ix=0;points=0;answer=-1;eliminated=emptySet();hintUsed=false;seconds=20;active=true;page="play";picker=false}
  LaunchedEffect(active,ix,answer){if(active&&answer==-1){while(seconds>0&&answer==-1){delay(1000);seconds--};if(seconds==0&&answer==-1)answer=-2}}
@@ -228,7 +229,7 @@ fun MindChallengeApp() {
         }
         if(answer!=-1){Text(if(answer==q.answer)"درست بود! +۲۰" else "پاسخ: "+q.options[q.answer],color=aqua,fontWeight=FontWeight.Bold);Spacer(Modifier.height(8.dp));Button(onClick={
          if(ix+1<qs.size){ix++;answer=-1;eliminated=emptySet();hintUsed=false;seconds=20}else{
-          active=false;page="result";val earned=when{points>=80->3;points>=40->2;points>0->1;else->0};stars+=earned;coins+=earned*20;if(points>best)best=points;if(earned>=2&&stage>=unlocked)unlocked=stage+1;if(dailyMode){coins+=20;gems+=1;dailyStamp=java.time.LocalDate.now().toString();dailyMode=false};save()
+          active=false;page="result";val earned=when{points>=80->3;points>=40->2;points>0->1;else->0};stars+=earned;coins+=earned*20;if(points>best)best=points;if(earned>=2&&stage>=unlocked)unlocked=stage+1;if(dailyMode){coins+=20;gems+=1;dailyStamp=todayStamp();dailyMode=false};save()
          }
         },modifier=Modifier.fillMaxWidth()){Text(if(ix+1<qs.size)"سؤال بعدی" else "نتیجه مرحله")}}
        }
@@ -296,11 +297,11 @@ fun MindChallengeApp() {
     }
     if(picker){
      val pair=stageTopics[(stage-1)%stageTopics.size]
-     androidx.compose.ui.window.Dialog(onDismissRequest={picker=false}){
+     androidx.compose.ui.window.Dialog(onDismissRequest={picker=false;dailyMode=false}){
       Surface(color=Color(0xFF1A2440),shape=RoundedCornerShape(25.dp)){Column(Modifier.padding(20.dp),horizontalAlignment=Alignment.CenterHorizontally){
        Text("مرحله $stage",fontSize=24.sp,color=Color.White,fontWeight=FontWeight.Black);Text("یکی از دو موضوع را انتخاب کن",color=Color(0xFFB8C2DC),fontSize=13.sp);Spacer(Modifier.height(15.dp))
        pair.forEachIndexed{i,t->Surface(color=(if(i==0)violet else Color(0xFF168D91)).copy(alpha=.25f),shape=RoundedCornerShape(17.dp),modifier=Modifier.fillMaxWidth().padding(vertical=6.dp).clickable{start(t)}){Row(Modifier.padding(18.dp),verticalAlignment=Alignment.CenterVertically){Text(if(i==0)"✦" else "◈",color=aqua,fontSize=22.sp);Spacer(Modifier.width(12.dp));Text(t,color=Color.White,fontWeight=FontWeight.Bold,fontSize=17.sp);Spacer(Modifier.weight(1f));Text("انتخاب ←",color=Color.White,fontSize=12.sp)}}}
-       TextButton(onClick={picker=false}){Text("لغو",color=Color.LightGray)}
+       TextButton(onClick={picker=false;dailyMode=false}){Text("لغو",color=Color.LightGray)}
       }}
      }
     }
