@@ -134,6 +134,15 @@ private val bank = listOf(
 )
 
 
+private data class GameTheme(val name:String,val primary:Color,val background:Color,val panel:Color,val accent:Color,val cost:Int)
+private val gameThemes = listOf(
+ GameTheme("شب بنفش",Color(0xFF8968FF),Color(0xFF090E1E),Color(0xFF17223D),Color(0xFF4AD9D0),0),
+ GameTheme("اقیانوس",Color(0xFF1597C8),Color(0xFF071923),Color(0xFF123044),Color(0xFF63E6D8),10),
+ GameTheme("زمرد",Color(0xFF20A477),Color(0xFF071B18),Color(0xFF14352C),Color(0xFFB4F28B),10),
+ GameTheme("غروب",Color(0xFFE07848),Color(0xFF21100D),Color(0xFF3B211C),Color(0xFFFFC078),10),
+ GameTheme("یخی",Color(0xFF638DEB),Color(0xFF0B1428),Color(0xFF1A2A49),Color(0xFF9DEBFF),10)
+)
+
 class MainActivity : ComponentActivity() {
  override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); setContent { MindChallengeApp() } }
 }
@@ -149,6 +158,13 @@ fun MindChallengeApp() {
  var unlocked by remember { mutableIntStateOf(prefs.getInt("unlocked",1)) }
  var best by remember { mutableIntStateOf(prefs.getInt("best",0)) }
  var stars by remember { mutableIntStateOf(prefs.getInt("stars",0)) }
+ var coins by remember { mutableIntStateOf(prefs.getInt("coins",120)) }
+ var gems by remember { mutableIntStateOf(prefs.getInt("gems",10)) }
+ var ownedThemes by remember { mutableStateOf(prefs.getString("ownedThemes","0") ?: "0") }
+ var themeIndex by remember { mutableIntStateOf(prefs.getInt("themeIndex",0).coerceIn(0,4)) }
+ var dailyStamp by remember { mutableStateOf(prefs.getString("dailyStamp","") ?: "") }
+ var dailyMode by remember { mutableStateOf(false) }
+ var eliminated by remember { mutableStateOf(setOf<Int>()) }
  var page by remember { mutableStateOf("home") }
  var stage by remember { mutableIntStateOf(1) }
  var picker by remember { mutableStateOf(false) }
@@ -158,10 +174,12 @@ fun MindChallengeApp() {
  var ix by remember { mutableIntStateOf(0) }
  var points by remember { mutableIntStateOf(0) }
  var answer by remember { mutableIntStateOf(-1) }
+ var hintUsed by remember { mutableStateOf(false) }
  var seconds by remember { mutableIntStateOf(20) }
- val bg=Color(0xFF090E1E); val panel=Color(0xFF17223D); val violet=Color(0xFF8968FF); val aqua=Color(0xFF4AD9D0); val gold=Color(0xFFFFC857)
- fun save(){prefs.edit().putInt("unlocked",unlocked).putInt("best",best).putInt("stars",stars).apply()}
- fun start(t:String){topic=t;qs=bank.filter{it.category==t}.shuffled().take(5);ix=0;points=0;answer=-1;seconds=20;active=true;page="play";picker=false}
+ val palette=gameThemes[themeIndex]
+ val bg=palette.background; val panel=palette.panel; val violet=palette.primary; val aqua=palette.accent; val gold=Color(0xFFFFC857)
+ fun save(){prefs.edit().putInt("unlocked",unlocked).putInt("best",best).putInt("stars",stars).putInt("coins",coins).putInt("gems",gems).putString("ownedThemes",ownedThemes).putInt("themeIndex",themeIndex).putString("dailyStamp",dailyStamp).apply()}
+ fun start(t:String){topic=t;qs=bank.filter{it.category==t}.shuffled().take(5);ix=0;points=0;answer=-1;eliminated=emptySet();hintUsed=false;seconds=20;active=true;page="play";picker=false}
  LaunchedEffect(active,ix,answer){if(active&&answer==-1){while(seconds>0&&answer==-1){delay(1000);seconds--};if(seconds==0&&answer==-1)answer=-2}}
  BackHandler(enabled=active) { /* جلوگیری از خروج ناخواسته در میانهٔ مرحله */ }
  MaterialTheme(colorScheme=darkColorScheme(primary=violet,secondary=aqua,background=bg,surface=panel)){
@@ -193,20 +211,24 @@ fun MindChallengeApp() {
             val i=r*2+cIndex
             val opt=q.options[i]
             val c=when{answer==-1->Color(0xFF202D4D);i==q.answer->Color(0xFF176B52);answer==i->Color(0xFF8A303C);else->panel}
-            Surface(color=c,shape=RoundedCornerShape(19.dp),modifier=Modifier.weight(1f).heightIn(min=112.dp).clickable(enabled=answer==-1){answer=i;if(i==q.answer)points+=20}) {
+            Surface(color=if(i in eliminated)Color(0xFF101626) else c,shape=RoundedCornerShape(19.dp),modifier=Modifier.weight(1f).heightIn(min=112.dp).clickable(enabled=answer==-1&&i !in eliminated){answer=i;if(i==q.answer)points+=20}) {
              Column(Modifier.fillMaxSize().padding(12.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
               Text(listOf("الف","ب","ج","د")[i],color=aqua,fontSize=13.sp,fontWeight=FontWeight.Bold)
               Spacer(Modifier.height(7.dp))
-              Text(opt,color=Color.White,fontSize=15.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
+              Text(if(i in eliminated)"حذف شد" else opt,color=if(i in eliminated)Color.Gray else Color.White,fontSize=15.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
              }
             }
            }
           }
          }
         }
+        if(answer==-1){
+         Spacer(Modifier.height(10.dp))
+         OutlinedButton(onClick={if(!hintUsed&&coins>=70){coins-=70;hintUsed=true;eliminated=q.options.indices.filter{it!=q.answer}.shuffled().take(2).toSet();save()}},enabled=!hintUsed&&coins>=70,modifier=Modifier.fillMaxWidth()){Text(if(hintUsed)"راهنما استفاده شد" else "حذف دو گزینه • ۷۰ سکه  |  موجودی: $coins")}
+        }
         if(answer!=-1){Text(if(answer==q.answer)"درست بود! +۲۰" else "پاسخ: "+q.options[q.answer],color=aqua,fontWeight=FontWeight.Bold);Spacer(Modifier.height(8.dp));Button(onClick={
-         if(ix+1<qs.size){ix++;answer=-1;seconds=20}else{
-          active=false;page="result";val earned=when{points>=80->3;points>=40->2;points>0->1;else->0};stars+=earned;if(points>best)best=points;if(earned>=2&&stage>=unlocked)unlocked=stage+1;save()
+         if(ix+1<qs.size){ix++;answer=-1;eliminated=emptySet();hintUsed=false;seconds=20}else{
+          active=false;page="result";val earned=when{points>=80->3;points>=40->2;points>0->1;else->0};stars+=earned;coins+=earned*20;if(points>best)best=points;if(earned>=2&&stage>=unlocked)unlocked=stage+1;if(dailyMode){coins+=20;gems+=1;dailyStamp=java.time.LocalDate.now().toString();dailyMode=false};save()
          }
         },modifier=Modifier.fillMaxWidth()){Text(if(ix+1<qs.size)"سؤال بعدی" else "نتیجه مرحله")}}
        }
@@ -216,8 +238,40 @@ fun MindChallengeApp() {
        Surface(color=panel,shape=RoundedCornerShape(26.dp),modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally){Text("پایان مرحله",fontSize=26.sp,color=Color.White,fontWeight=FontWeight.Black);Text("★".repeat(earned)+"☆".repeat(3-earned),fontSize=36.sp,color=gold);Text("$points امتیاز",fontSize=28.sp,color=aqua,fontWeight=FontWeight.Bold);Text(if(earned>=2)"مرحله بعد باز شد!" else "دو ستاره بگیر تا مرحله بعد باز شود",color=Color.LightGray);Spacer(Modifier.height(20.dp));Button(onClick={page="home"}){Text("بازگشت به مراحل")};TextButton(onClick={picker=true}){Text("تکرار مرحله",color=Color.White)}}}
       }
       "records"->{Text("رکوردهای من",fontSize=24.sp,color=Color.White,fontWeight=FontWeight.Bold);InfoCard("بالاترین امتیاز","$best",gold);InfoCard("ستاره‌ها","$stars",aqua);InfoCard("مرحله بازشده","$unlocked",violet)}
-      "daily"->{Text("چالش روزانه",fontSize=24.sp,color=Color.White,fontWeight=FontWeight.Bold);InfoCard("ماموریت امروز","۵ سؤال",aqua);Button(onClick={stage=unlocked;picker=true},modifier=Modifier.fillMaxWidth()){Text("شروع چالش")}}
-      "awards"->{Text("دستاوردها",fontSize=24.sp,color=Color.White,fontWeight=FontWeight.Bold);InfoCard("شروع‌کننده","✓",aqua);InfoCard("سه ستاره",if(stars>=3)"✓" else "🔒",gold);InfoCard("پیشرو",if(unlocked>=5)"✓" else "🔒",violet)}
+      "daily"->{
+       Text("چالش روزانه",fontSize=24.sp,color=Color.White,fontWeight=FontWeight.Bold)
+       InfoCard("پاداش تکمیل","۲۰ سکه + ۱ الماس",gold)
+       InfoCard("وضعیت امروز",if(dailyStamp==java.time.LocalDate.now().toString())"تکمیل شده" else "آماده شروع",aqua)
+       Text("هر روز یک بار پنج سؤال تازه پاسخ بده و پاداش بگیر.",color=Color(0xFFB8C2DC),fontSize=13.sp)
+       Button(onClick={if(dailyStamp!=java.time.LocalDate.now().toString()){dailyMode=true;stage=unlocked;picker=true}},enabled=dailyStamp!=java.time.LocalDate.now().toString(),modifier=Modifier.fillMaxWidth()){Text(if(dailyStamp==java.time.LocalDate.now().toString())"پاداش امروز دریافت شده" else "شروع چالش روزانه")}
+      }
+      "awards"->{
+       Text("دستاوردها",fontSize=24.sp,color=Color.White,fontWeight=FontWeight.Bold)
+       InfoCard("اولین قدم",if(unlocked>=1)"✓ دریافت شد" else "قفل",aqua)
+       InfoCard("ستاره‌چین • ۳ ستاره",if(stars>=3)"✓ دریافت شد" else "$stars از ۳",gold)
+       InfoCard("قهرمان مراحل • مرحله ۵",if(unlocked>=5)"✓ دریافت شد" else "مرحله $unlocked از ۵",violet)
+       InfoCard("ذخیره‌کننده • ۵۰۰ سکه",if(coins>=500)"✓ دریافت شد" else "$coins از ۵۰۰",gold)
+       InfoCard("کلکسیونر • ۳ تم",if(ownedThemes.split(",").size>=3)"✓ دریافت شد" else "${ownedThemes.split(",").size} از ۳",aqua)
+      }
+      "store"->{
+       Text("فروشگاه",fontSize=24.sp,color=Color.White,fontWeight=FontWeight.Bold)
+       Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){Text("🪙 $coins سکه",color=gold,fontWeight=FontWeight.Bold);Text("💎 $gems الماس",color=aqua,fontWeight=FontWeight.Bold)}
+       Spacer(Modifier.height(10.dp))
+       InfoCard("راهنما","۷۰ سکه • حذف دو گزینه",gold)
+       Text("تم‌های بازی",color=Color.White,fontSize=18.sp,fontWeight=FontWeight.Bold)
+       gameThemes.forEachIndexed{idx,th->
+        val owned=ownedThemes.split(",").contains(idx.toString())
+        Surface(color=th.panel,shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth().padding(vertical=4.dp).clickable{
+         if(owned){themeIndex=idx;save()}else if(gems>=th.cost){gems-=th.cost;ownedThemes=ownedThemes+","+idx;themeIndex=idx;save()}
+        }){
+         Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically){
+          Surface(color=th.primary,shape=RoundedCornerShape(10.dp),modifier=Modifier.size(34.dp)){}
+          Spacer(Modifier.width(10.dp));Text(th.name,color=Color.White,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
+          Text(if(owned){if(themeIndex==idx)"فعال" else "انتخاب"}else "💎 ${th.cost}",color=th.accent,fontWeight=FontWeight.Bold)
+         }
+        }
+       }
+      }
       else->{
        Surface(color=Color(0xFF292653),shape=RoundedCornerShape(23.dp),modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(18.dp)){Text("آماده‌ای رکورد بزنی؟",fontSize=20.sp,color=Color.White,fontWeight=FontWeight.Bold);Text("هر مرحله، دو موضوع برای انتخاب و پنج سؤال تازه.",color=Color(0xFFC6C8E5),fontSize=13.sp);Spacer(Modifier.height(12.dp));Text("مرحله باز: $unlocked     رکورد: $best",color=aqua,fontWeight=FontWeight.Bold)}}
        Spacer(Modifier.height(16.dp));Text("مسیر مراحل",fontSize=21.sp,color=Color.White,fontWeight=FontWeight.ExtraBold);Text("با گرفتن حداقل دو ستاره، مرحله بعد را آزاد کن.",fontSize=12.sp,color=Color(0xFFAAB5D2));Spacer(Modifier.height(10.dp))
@@ -236,7 +290,7 @@ fun MindChallengeApp() {
      }
      if(page!="play"&&page!="result"){
       Spacer(Modifier.height(8.dp));Row(Modifier.fillMaxWidth().background(Color(0xFF111A30),RoundedCornerShape(18.dp)).padding(4.dp),horizontalArrangement=Arrangement.SpaceEvenly){
-       NavButton("خانه",page=="home"){page="home"};NavButton("روزانه",page=="daily"){page="daily"};NavButton("رکورد",page=="records"){page="records"};NavButton("جایزه",page=="awards"){page="awards"}
+       NavButton("خانه",page=="home"){page="home"};NavButton("روزانه",page=="daily"){page="daily"};NavButton("رکورد",page=="records"){page="records"};NavButton("جایزه",page=="awards"){page="awards"};NavButton("فروشگاه",page=="store"){page="store"}
       }
      }
     }
