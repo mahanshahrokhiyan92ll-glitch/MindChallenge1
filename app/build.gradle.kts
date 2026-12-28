@@ -3,10 +3,17 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
 android {
     namespace = "ir.mahan.mindchallenge"
     compileSdk = 35
-    compileOptions {\n        sourceCompatibility = JavaVersion.VERSION_17\n        targetCompatibility = JavaVersion.VERSION_17\n    }\n    kotlin { jvmToolchain(17) }\n    defaultConfig {
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    defaultConfig {
         applicationId = "ir.mahan.mindchallenge"
         minSdk = 23
         targetSdk = 35
@@ -14,6 +21,11 @@ android {
         versionName = "1.0.0"
     }
 }
+
+kotlin {
+    jvmToolchain(17)
+}
+
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.activity:activity-compose:1.10.0")
